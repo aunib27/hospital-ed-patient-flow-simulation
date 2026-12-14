@@ -1,0 +1,11 @@
+wait_cost_bdt_per_min,demand,cheapest_plan,total_cost
+2,typ,tri1/reg1/doc3/diag2/bed8,705001.3617087088
+2,surge,tri1/reg1/doc3/diag2/bed10,754896.1480019218
+5,typ,tri1/reg1/doc3/diag2/bed10,742986.2396376036
+5,surge,tri1/reg1/doc3/diag2/bed12,849547.6359335876
+10,typ,tri1/reg1/doc3/diag2/bed10,797172.4792752072
+10,surge,tri1/reg1/doc3/diag2/bed12,976695.2718671751
+20,typ,tri1/reg2/doc3/diag2/bed12,881379.9479937454
+20,surge,tri2/reg2/doc4/diag2/bed12,1193113.8099247687
+50,typ,tri2/reg2/doc3/diag2/bed12,1047768.0235252667
+50,surge,tri2/reg2/doc5/diag3/bed12,1517149.4498901684

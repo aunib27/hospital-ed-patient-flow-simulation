@@ -1,0 +1,13 @@
+{
+  "capacity": {
+    "triage": 1,
+    "registration": 1,
+    "doctor": 4,
+    "diagnostic": 2,
+    "bed": 10
+  },
+  "ageing": {
+    "after": 30,
+    "floor": 2
+  }
+}

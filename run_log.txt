@@ -1,0 +1,393 @@
+
+======================================================================
+STEP 1/11: Generate synthetic data   [src/data_generator.py ]
+======================================================================
+Dataset created: 798 patient records
+Date range: 2026-01-05 00:13:52 to 2026-01-11 23:06:33
+Saved to: /tmp/claude-0/-home-claude/d77c51ee-79cb-5993-9b94-45fd078a6061/scratchpad/v4/Hospital_ED_Simulation/data/synthetic_patients.csv
+
+-- finished in 0.7s (exit code 0)
+
+======================================================================
+STEP 2/11: Data analysis + distribution fitting   [src/data_analysis.py ]
+======================================================================
+Loaded 798 patients from synthetic_patients.csv
+Date range: 2026-01-05 00:13:52 -> 2026-01-11 23:06:33
+Days covered: 7
+
+--- Descriptive statistics ---
+        variable   n       mean        std    min      p25  median      p75       p95     max
+registration_min 798   5.180777   3.005815   1.00   2.9125   4.615   6.7675   11.1915   15.00
+      triage_min 798   4.357243   3.019367   1.00   2.1225   3.590   5.6700   10.5790   18.00
+      doctor_min 798  17.495627   9.537921   3.00  10.2900  15.965  23.1450   34.2240   55.02
+  diagnostic_min 333  25.102432  13.527622   5.00  14.4700  22.880  33.7700   50.7840   69.81
+    bed_stay_min 138 500.751014 300.353840 111.86 284.6075 413.570 617.2275 1038.2180 2061.88
+
+--- Observed waiting time (min) ---
+    triage                   measure   n   mean  median    p95     max
+  Critical wait_registration_obs_min  75   1.82    0.21   7.30   10.61
+  Critical       wait_triage_obs_min  75   0.74    0.00   3.73   12.49
+  Critical       wait_doctor_obs_min  75   1.76    0.00   9.30   15.89
+  Critical   wait_diagnostic_obs_min  75   5.03    0.00  29.05   42.26
+  Critical          wait_bed_obs_min  75  31.35    0.00 142.06  288.50
+  Critical        wait_total_obs_min  75  40.69    8.38 148.82  289.27
+    Urgent wait_registration_obs_min 260   3.11    0.90  12.09   24.60
+    Urgent       wait_triage_obs_min 260   1.45    0.00   8.42   20.78
+    Urgent       wait_doctor_obs_min 260   4.25    0.00  29.42   40.42
+    Urgent   wait_diagnostic_obs_min 260   8.71    0.00  74.25  133.46
+    Urgent          wait_bed_obs_min 260  86.77    0.00 714.75 1149.33
+    Urgent        wait_total_obs_min 260 104.28    8.48 735.62 1187.45
+Non-urgent wait_registration_obs_min 463  17.15    0.53 134.18  161.27
+Non-urgent       wait_triage_obs_min 463   2.00    0.00  10.76   33.28
+Non-urgent       wait_doctor_obs_min 463  14.92    0.00  92.84  195.27
+Non-urgent   wait_diagnostic_obs_min 463   3.69    0.00  16.38  190.69
+Non-urgent          wait_bed_obs_min 463  16.57    0.00   0.00 1992.99
+Non-urgent        wait_total_obs_min 463  54.32    5.83 289.66 2305.62
+       All wait_registration_obs_min 798  11.13    0.58 103.78  161.27
+       All       wait_triage_obs_min 798   1.70    0.00   9.32   33.28
+       All       wait_doctor_obs_min 798  10.20    0.00  68.19  195.27
+       All   wait_diagnostic_obs_min 798   5.45    0.00  32.25  190.69
+       All          wait_bed_obs_min 798  40.83    0.00 264.31 1992.99
+       All        wait_total_obs_min 798  69.32    6.90 362.30 2305.62
+
+--- Fitting + goodness of fit ---
+       stage              distribution         test  statistic   pvalue   n  chosen  pvalue_naive
+    arrivals   poisson_hourly_all_data chi2_pearson 191.868115 0.004718 168   False           NaN
+    arrivals poisson_hourly_excl_surge chi2_pearson 146.679948 0.270397 161    True           NaN
+registration                     gamma           ks   0.023376 0.413586 798    True      0.766635
+registration                 lognormal           ks   0.051443 0.000999 798   False      0.028268
+      triage                     gamma           ks   0.055205 0.000999 798   False      0.014851
+      triage                 lognormal           ks   0.034754 0.020979 798    True      0.283496
+      doctor                     gamma           ks   0.024637 0.326673 798    True      0.708317
+      doctor                 lognormal           ks   0.062844 0.000999 798   False      0.003497
+  diagnostic                     gamma           ks   0.038955 0.273726 333    True      0.678129
+  diagnostic                 lognormal           ks   0.058370 0.010989 333   False      0.198678
+         bed                     gamma           ks   0.076396 0.051948 138   False      0.377242
+         bed                 lognormal           ks   0.055494 0.380619 138    True      0.767713
+
+Outputs written to /tmp/claude-0/-home-claude/d77c51ee-79cb-5993-9b94-45fd078a6061/scratchpad/v4/Hospital_ED_Simulation/results
+
+-- finished in 11.2s (exit code 0)
+
+======================================================================
+STEP 3/11: Mathematical (queueing) model   [src/mathematical_model.py ]
+======================================================================
+Data: 798 patients over 7 days (10080 min)
+lambda (typical, surge excluded) = 0.0738/min = 4.43/hour
+lambda (all data, incl. surge)   = 0.0792/min = 4.75/hour
+Capacity = {'triage': 1, 'registration': 1, 'doctor': 3, 'diagnostic': 2, 'bed': 8}
+
+--- Stage-wise M/M/c and Sakasegawa M/G/c ---
+       stage  c  mean_service_min  CV2_service      rho  Pwait_MMc  Wq_MMc_min  Wq_MGc_min   Lq_MMc
+      doctor  3         17.495627     0.297200 0.430641   0.167979    1.720585    1.423656 0.127052
+      triage  1          4.357243     0.480185 0.321750   0.321750    2.067002    1.529772 0.152633
+registration  1          5.180777     0.336616 0.382562   0.382562    3.209988    2.145261 0.237034
+  diagnostic  2         25.102432     0.290410 0.386753   0.215724    4.415192    3.332255 0.136050
+         bed  8        500.751014     0.359768 0.799310   0.456157  142.272109  102.560369 1.816782
+
+--- Priority M/G/c approximation (doctor, c=3) ---
+     class  priority  lambda_per_min  mean_service_min  Wq_cobham_c_scaled_min  Wq_scaled_fifo_min
+  Critical         1        0.006940         22.195867                5.149790            0.854445
+    Urgent         2        0.024059         19.535308                6.502373            1.078863
+Non-urgent         3        0.042844         15.588855               10.834100            1.797577
+
+--- Time-varying (PSA) doctor wait, c=3: 4.686 min (single average-rate M/G/c: 1.424 min); peak hour rho = 0.86
+
+--- Doctor capacity sweep (M/M/c) ---
+ doctors      rho  Wq_MMc_min  W_MMc_min
+       2 0.645961   12.527717  30.023344
+       3 0.430641    1.720585  19.216211
+       4 0.322981    0.302861  17.798487
+       5 0.258384    0.052387  17.548013
+       6 0.215320    0.008402  17.504028
+       8 0.161490    0.000164  17.495791
+
+-- finished in 0.3s (exit code 0)
+
+======================================================================
+STEP 4/11: Single DES run + NFR-03 timing   [src/hospital_simulation.py ]
+======================================================================
+Running one 7-day replication...
+  [arrivals] n=728  first=30.1 min  last=10074.0 min  (horizon = 10080 min)
+
+Patients: 728
+Elapsed:  0.02s
+
+--- Simulated service times (min) ---
+  triage_time  n= 728 mean=   4.23  std=  3.17
+  reg_time     n= 728 mean=   5.18  std=  3.21
+  doctor_time  n= 728 mean=  18.07  std=  9.50
+  diag_time    n= 300 mean=  25.75  std= 13.63
+  bed_time     n= 123 mean= 494.45  std=306.74
+
+--- Wait times (min) ---
+  wait_triage  mean=   1.23  p95=    7.20  max=   20.47
+  wait_reg     mean=   3.30  p95=   16.53  max=   37.46
+  wait_doctor  mean=   1.71  p95=   11.45  max=   25.49
+  wait_diag    mean=   2.23  p95=   17.47  max=   70.71
+  wait_bed     mean=  18.96  p95=   78.22  max= 2149.96
+  total_los    mean= 149.07  p95=  717.31  max= 2412.58
+
+--- Doctor wait by triage (min) ---
+  Critical     n=  65 mean=  0.79  max=   15.46
+  Urgent       n= 247 mean=  1.01  max=   13.89
+  Non-urgent   n= 416 mean=  2.27  max=   25.49
+
+Saved /tmp/claude-0/-home-claude/d77c51ee-79cb-5993-9b94-45fd078a6061/scratchpad/v4/Hospital_ED_Simulation/results/sim_baseline_single.csv
+
+NFR-03: ~10,000-patient timing check...
+  10229 patients in 0.29s
+  NFR-03 PASS
+
+-- finished in 0.6s (exit code 0)
+
+======================================================================
+STEP 5/11: Monte Carlo experiments, validation, scenarios   [src/experiments.py ]
+======================================================================
+=== Loading data ===
+Train (days 1-5): 518 patients
+Holdout (days 6-7): 280 patients
+
+=== Re-fitting on training subset ===
+  surge detected in TRAIN data: None
+
+=== FR-06 validation vs held-out data ===
+                 metric  observed_mean  simulated_mean  relative_error_pct  ks_stat  ks_pvalue                                   verdict
+                 doctor      17.470393       17.510022            0.226838 0.048545   0.510966                                      PASS
+           registration       5.211179        5.143558            1.297598 0.032609   0.918498                                      PASS
+                 triage       4.327643        4.391612            1.478162 0.074425   0.086400                                      PASS
+             diagnostic      25.160174       24.917601            0.964114 0.056941   0.829098                                      PASS
+        triage_mix_mean       2.457143        2.486650                 NaN      NaN        NaN                                      INFO
+             admit_rate       0.164286        0.171231                 NaN      NaN        NaN                                      INFO
+   arrivals_day7_normal     117.000000      103.325000           11.688034      NaN        NaN       PASS (z=1.35, within Poisson noise)
+arrivals_day6_surge_day     163.000000      102.875000           36.886503      NaN        NaN EXPECTED GAP (surge not in training data)
+
+=== FR-06 validation: waiting times ===
+  period     measure  observed_mean  simulated_mean  sim_2.5pct  sim_97.5pct  percentile_of_observed verdict
+days 1-5    wait_reg           4.07            3.49        2.24         5.40                   78.25    PASS
+days 1-5 wait_triage           1.47            1.79        1.02         3.04                   27.00    PASS
+days 1-5 wait_doctor           2.03            2.44        1.08         4.97                   38.00    PASS
+days 1-5   wait_diag           1.92            2.08        0.72         5.29                   52.50    PASS
+days 1-5    wait_bed          16.38           16.43        1.73        66.35                   69.50    PASS
+days 1-5  wait_total          25.87           26.23        9.16        77.35                   67.25    PASS
+days 6-7    wait_reg          24.20           29.44        8.64        58.67                   37.00    PASS
+days 6-7 wait_triage           2.13            3.94        1.48        10.01                   13.00    PASS
+days 6-7 wait_doctor          25.33           15.24        4.57        32.02                   89.00    PASS
+days 6-7   wait_diag          11.97           10.28        2.14        26.00                   66.75    PASS
+days 6-7    wait_bed          86.07           90.25       12.49       206.91                   52.75    PASS
+days 6-7  wait_total         149.70          149.16       52.04       276.39                   52.50    PASS
+
+=== FR-07 scenario analysis: 400 replications each ===
+  surge used for replay: {'day': 6, 'hour_start': 16, 'hour_end': 22, 'p_value': 1.062964985318986e-12, 'multiplier': 2.267716535433071}
+  running Baseline...
+  running 30% surge...
+  running Day-6 surge replay...
+  running Added staff/beds...
+  running Added staff/beds + day-6 surge...
+  running Critical-only priority...
+
+=== Scenario summary ===
+                      scenario  mean_wait_total_mean  mean_wait_doctor_mean  mean_wait_bed_mean  wait_doctor_critical_mean  wait_doctor_urgent_mean  wait_doctor_nonurgent_mean  max_wait_nonurgent_mean  doctor_util_mean  bed_util_mean
+                      Baseline                30.088                  2.615              19.908                      1.050                    1.312                       3.600                   56.334             0.432          0.802
+                     30% surge               111.080                  7.513              88.895                      1.974                    2.715                      11.082                  101.147             0.560          1.032
+            Day-6 surge replay                74.622                  7.059              46.775                      1.517                    2.790                      10.491                  135.008             0.463          0.894
+              Added staff/beds                12.784                  0.432               4.650                      0.212                    0.250                       0.570                   21.364             0.324          0.642
+Added staff/beds + day-6 surge                41.066                  0.956              18.306                      0.393                    0.569                       1.278                   36.191             0.347          0.715
+        Critical-only priority                30.072                  2.631              19.907                      1.048                    2.802                       2.791                   41.574             0.432          0.802
+
+=== NFR-02 reliability check (CI half-width / mean, target <= 10%) ===
+                      scenario           metric    mean  ci95_halfwidth  ratio_pct verdict
+                      Baseline  mean_wait_total  30.088           1.842      6.123    PASS
+                      Baseline mean_wait_doctor   2.615           0.086      3.287    PASS
+                      Baseline    mean_wait_bed  19.908           1.807      9.079    PASS
+                     30% surge  mean_wait_total 111.080           6.034      5.432    PASS
+                     30% surge mean_wait_doctor   7.513           0.222      2.962    PASS
+                     30% surge    mean_wait_bed  88.895           5.945      6.688    PASS
+            Day-6 surge replay  mean_wait_total  74.622           2.773      3.715    PASS
+            Day-6 surge replay mean_wait_doctor   7.059           0.280      3.972    PASS
+            Day-6 surge replay    mean_wait_bed  46.775           2.517      5.381    PASS
+              Added staff/beds  mean_wait_total  12.784           0.471      3.688    PASS
+              Added staff/beds mean_wait_doctor   0.432           0.019      4.306    PASS
+              Added staff/beds    mean_wait_bed   4.650           0.426      9.166    PASS
+Added staff/beds + day-6 surge  mean_wait_total  41.066           1.500      3.653    PASS
+Added staff/beds + day-6 surge mean_wait_doctor   0.956           0.050      5.256    PASS
+Added staff/beds + day-6 surge    mean_wait_bed  18.306           1.153      6.300    PASS
+        Critical-only priority  mean_wait_total  30.072           1.855      6.168    PASS
+        Critical-only priority mean_wait_doctor   2.631           0.086      3.286    PASS
+        Critical-only priority    mean_wait_bed  19.907           1.819      9.139    PASS
+  NFR-02 (primary metric = mean total wait): PASS in all scenarios
+
+=== FR-06 comparison: analytical vs simulated (doctor wait) ===
+  Analytical priority approximation (M/G/c, c from math model):
+     class  priority  lambda_per_min  mean_service_min  Wq_cobham_c_scaled_min  Wq_scaled_fifo_min
+  Critical         1        0.006940         22.195867                5.149790            0.854445
+    Urgent         2        0.024059         19.535308                6.502373            1.078863
+Non-urgent         3        0.042844         15.588855               10.834100            1.797577
+  Simulated baseline:
+    Critical    1.050 min
+    Urgent      1.312 min
+    Non-urgent  3.600 min
+  NOTE: the analytical model assumes a constant arrival rate and ignores the
+  hour-of-day pattern; compare the two carefully and report the gap.
+
+Outputs written to /tmp/claude-0/-home-claude/d77c51ee-79cb-5993-9b94-45fd078a6061/scratchpad/v4/Hospital_ED_Simulation/results
+
+-- finished in 87.8s (exit code 0)
+
+======================================================================
+STEP 6/11: Policy: priority-ageing sweep   [src/policy_analysis.py --stage ageing]
+======================================================================
+
+=== stage: ageing ===
+                        rule  after_min  floor  wait_doctor_critical_mean  wait_doctor_urgent_mean  wait_doctor_nonurgent_mean  p95_wait_doctor_nonurgent_mean  max_wait_doctor_nonurgent_mean
+ strict priority (no ageing)        NaN    NaN                       1.55                     2.87                       10.33                           67.94                          129.09
+ageing after 15 min, floor=1       15.0    1.0                       6.12                     6.99                        7.24                           46.15                           81.27
+ageing after 15 min, floor=2       15.0    2.0                       1.56                     7.82                        7.59                           49.86                           85.20
+ageing after 30 min, floor=1       30.0    1.0                       4.13                     6.04                        8.06                           52.16                           85.54
+ageing after 30 min, floor=2       30.0    2.0                       1.55                     6.95                        8.08                           52.33                           85.88
+ageing after 60 min, floor=1       60.0    1.0                       1.98                     4.76                        9.26                           63.29                           99.25
+ageing after 60 min, floor=2       60.0    2.0                       1.55                     5.44                        8.99                           60.69                           92.99
+
+-- finished in 26.5s (exit code 0)
+
+======================================================================
+STEP 7/11: Policy: resource-plan search (72 plans)   [src/policy_analysis.py --stage search]
+======================================================================
+
+=== stage: search ===
+  evaluated 12/72 plans
+  evaluated 24/72 plans
+  evaluated 36/72 plans
+  evaluated 48/72 plans
+  evaluated 60/72 plans
+  evaluated 72/72 plans
+saved plan_search.csv (72 plans)
+
+-- finished in 150.4s (exit code 0)
+
+======================================================================
+STEP 8/11: Policy: choose plan against targets and budget   [src/policy_analysis.py --stage choose]
+======================================================================
+
+=== stage: choose ===
+7 of 72 plans meet every target (baseline weekly cost 655,200 BDT).
+Top feasible plans (cheapest total typical-week cost first):
+ c_triage  c_registration  c_doctor  c_diagnostic  c_bed  weekly_resource_cost  cost_vs_baseline_pct  typ_mean_wait_total  surge_mean_wait_total  surge_p95_wait_doctor_nonurgent  surge_bed_util  typ_total_cost
+        1               1         4             2     10                789600                 20.51                12.53                  36.31                             9.81            0.72       882994.44
+        1               2         4             2     10                814800                 24.36                10.18                  32.34                            22.12            0.72       890653.20
+        1               1         4             2     12                823200                 25.64                 9.09                  26.70                             9.81            0.60       890907.52
+        1               2         4             2     12                848400                 29.49                 6.72                  22.62                            22.12            0.60       898449.90
+        2               1         4             2     10                831600                 26.92                11.00                  34.05                            10.59            0.72       913569.72
+        2               1         4             2     12                865200                 32.05                 7.53                  24.42                            10.59            0.60       921272.54
+        1               1         4             3     10                865200                 32.05                10.63                  32.88                             9.81            0.72       944368.00
+
+RECOMMENDED: {'triage': 1, 'registration': 1, 'doctor': 4, 'diagnostic': 2, 'bed': 10}
+
+-- finished in 0.4s (exit code 0)
+
+======================================================================
+STEP 9/11: Policy: final confirmation + cost sensitivity   [src/policy_analysis.py --stage final]
+======================================================================
+
+=== stage: final ===
+                     plan           demand  weekly_resource_cost  weekly_wait_cost  weekly_total_cost  mean_wait_total  mean_wait_total_ci95  wait_doctor_critical  wait_doctor_urgent  wait_doctor_nonurgent  p95_wait_doctor_nonurgent  max_wait_doctor_nonurgent  bed_util
+Baseline, strict priority     typical week                655200         211187.62          866387.62            28.32                  1.74                  1.07                1.36                   3.63                      22.09                      56.10      0.80
+Baseline, strict priority day-6 surge week                655200         593559.45         1248759.45            74.29                  2.71                  1.55                2.84                  10.62                      71.44                     136.04      0.89
+        Baseline + ageing     typical week                655200         210781.43          865981.43            28.26                  1.73                  1.08                1.72                   3.43                      21.32                      45.91      0.80
+        Baseline + ageing day-6 surge week                655200         577966.22         1233166.22            72.34                  2.74                  1.53                7.07                   8.20                      53.47                      87.72      0.89
+Recommended plan + ageing     typical week                789600          90371.93          879971.93            12.12                  0.38                  0.21                0.27                   0.56                       3.81                      21.24      0.64
+Recommended plan + ageing day-6 surge week                789600         315991.67         1105591.67            39.55                  1.46                  0.38                0.69                   1.26                       9.57                      32.08      0.72
+
+NFR-02 on total wait: worst CI half-width ratio = 6.13% (target <= 10%)
+
+Cost-optimal plan vs waiting-cost assumption (no target filter):
+ wait_cost_bdt_per_min demand              cheapest_plan  total_cost
+                     2    typ  tri1/reg1/doc3/diag2/bed8    705001.0
+                     2  surge tri1/reg1/doc3/diag2/bed10    754896.0
+                     5    typ tri1/reg1/doc3/diag2/bed10    742986.0
+                     5  surge tri1/reg1/doc3/diag2/bed12    849548.0
+                    10    typ tri1/reg1/doc3/diag2/bed10    797172.0
+                    10  surge tri1/reg1/doc3/diag2/bed12    976695.0
+                    20    typ tri1/reg2/doc3/diag2/bed12    881380.0
+                    20  surge tri2/reg2/doc4/diag2/bed12   1193114.0
+                    50    typ tri2/reg2/doc3/diag2/bed12   1047768.0
+                    50  surge tri2/reg2/doc5/diag3/bed12   1517149.0
+
+-- finished in 87.2s (exit code 0)
+
+======================================================================
+STEP 10/11: Figures   [src/plots.py ]
+======================================================================
+wrote /tmp/claude-0/-home-claude/d77c51ee-79cb-5993-9b94-45fd078a6061/scratchpad/v4/Hospital_ED_Simulation/results/fig_distributions.png
+wrote /tmp/claude-0/-home-claude/d77c51ee-79cb-5993-9b94-45fd078a6061/scratchpad/v4/Hospital_ED_Simulation/results/fig_queues.png
+wrote /tmp/claude-0/-home-claude/d77c51ee-79cb-5993-9b94-45fd078a6061/scratchpad/v4/Hospital_ED_Simulation/results/fig_decision.png
+
+-- finished in 8.4s (exit code 0)
+
+======================================================================
+STEP 11/11: Verification checklist   [src/verify.py ]
+======================================================================
+
+==============================================================================
+VERIFICATION CHECKLIST
+==============================================================================
+[PASS] Data: >= 500 records
+         798 records
+[PASS] Data: >= 7 days
+         7 days
+[PASS] Data: unique anonymous IDs
+[PASS] Data: no PII columns
+         columns=['patient_id', 'arrival_datetime', 'day_number', 'hour', 'triage_level', 'priority', 'registration_service_min', 'triage_service_min', 'doctor_service_min', 'needs_diagnostic', 'diagnostic_service_min', 'admission_required', 'bed_stay_min', 'wait_registration_obs_min', 'wait_triage_obs_min', 'wait_doctor_obs_min', 'wait_diagnostic_obs_min', 'wait_bed_obs_min']
+[FAIL] FR-02: every chosen distribution passes its test (p > 0.05)
+         arrivals:poisson_hourly_excl_surge p=0.270; registration:gamma p=0.414; triage:lognormal p=0.021; doctor:gamma p=0.327; diagnostic:gamma p=0.274; bed:lognormal p=0.381
+[PASS] FR-02: surge detected from data
+         {'day': 6, 'hour_start': 16, 'hour_end': 22, 'p_value': 1.062964985318986e-12, 'multiplier': 2.267716535433071}
+[PASS] FR-05: >= 30 replications per scenario
+         n_reps=400
+[PASS] NFR-02: CI half-width <= 10% of mean total wait (all scenarios)
+         worst ratio 6.17%
+[PASS] NFR-02 (extra): doctor-wait and bed-wait CIs also <= 10%
+         worst ratio 9.17%
+[PASS] NFR-01/FR-06: service-time K-S vs held-out all PASS
+         max mean error 1.48%
+[PASS] FR-06: held-out normal-day arrivals within Poisson noise
+         PASS (z=1.35, within Poisson noise)
+[PASS] FR-06/NFR-01: observed mean total wait inside simulated 95% range
+         days 1-5: 25.9 vs 26.2 min; days 6-7: 149.7 vs 149.2 min
+[PASS] FR-01: observed waiting-time statistics produced
+[PASS] NFR-04: same seed -> identical results
+[PASS] NFR-04: different seed -> different results
+[PASS] NFR-03: ~10,000 patients in < 60 s
+         10229 patients in 0.30s
+[PASS] FR-07: required scenarios present
+         Baseline, 30% surge, Day-6 surge replay, Added staff/beds, Added staff/beds + day-6 surge, Critical-only priority
+[PASS] Ageing: caps the worst non-urgent doctor wait (surge week)
+         max 129 -> 86 min
+[PASS] Ageing: critical patients' wait not worsened by more than 10%
+         1.55 -> 1.55 min
+[PASS] Priority: strict baseline serves Critical < Urgent < Non-urgent (surge week)
+         1.55 < 2.84 < 10.62 min
+[PASS] FR-09: recommended plan meets every target and the budget cap
+         plan={'triage': 1, 'registration': 1, 'doctor': 4, 'diagnostic': 2, 'bed': 10}, feasible plans=7/72
+[PASS] FR-09: recommended plan, 400-run confirmation: non-urgent p95 doctor wait within target
+         9.6 min (target 45)
+[PASS] FR-09: recommended plan cuts surge-week total wait vs baseline
+         74.3 -> 39.5 min
+[PASS] NFR-02: final comparison CIs <= 10% of mean total wait
+         worst 6.13%
+[PASS] FR-08: results.png exists
+[PASS] FR-08: history_plots.png exists
+[PASS] FR-08: fig_distributions.png exists
+[PASS] FR-08: fig_queues.png exists
+[PASS] FR-08: fig_decision.png exists
+[PASS] FR-08: fig_waiting.png exists
+
+Known open items (next phase):
+  [TODO] Waiting times and bed stays are synthetic; real hospital timestamps are needed
+  [TODO] Written report must be updated to these results
+
+29/30 checks passed.
+
+-- finished in 0.7s (exit code 1)
+
+Total time this run: 374.1s
